@@ -1,0 +1,8 @@
+@"
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/papers/*.pdf
+data/index/
+"@ | Set-Content -Encoding ascii .gitignore

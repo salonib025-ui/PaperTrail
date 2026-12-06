@@ -96,7 +96,7 @@ def test_invalid_parameters_raise(size, overlap):
 def sample_pdf(tmp_path):
     pymupdf = pytest.importorskip("pymupdf")
     path = tmp_path / "sample.pdf"
-    pymupdf.open()
+    doc = pymupdf.open()
     doc.new_page().insert_text((72, 72), "Page one talks about EGFR kinase inhibitors.")
     doc.new_page()  # blank page: should be skipped
     doc.new_page().insert_text((72, 72), "Page three talks about SHAP explanations.")
