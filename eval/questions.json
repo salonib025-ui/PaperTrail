@@ -1,0 +1,24 @@
+[
+  {
+    "question": "What accuracy did the Random Forest reach on the holdout set?",
+    "doc": "research_paper.pdf",
+    "pages": [17],
+    "answerable": true
+  },
+  {
+    "question": "How were the labeled compounds split into training and holdout sets?",
+    "doc": "research_paper.pdf",
+    "pages": [12],
+    "answerable": true
+  },
+  {
+    "question": "Which EGFR mutations were found in cfDNA of osimertinib-resistant patients?",
+    "doc": "main.pdf",
+    "pages": [7],
+    "answerable": true
+  },
+  {
+    "question": "What is the capital of France?",
+    "answerable": false
+  }
+]
