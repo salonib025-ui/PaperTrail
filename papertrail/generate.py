@@ -13,15 +13,19 @@ import json
 import re
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
-from typing import Callable, Dict, List, Sequence, Tuple
+from dataclasses import dataclass, field
+from typing import Callable, Dict, List, Protocol, Sequence, Tuple
 
-from papertrail.index import PaperIndex, SearchHit
+from papertrail.index import SearchHit
 
 DEFAULT_LLM = "phi4-mini"
 OLLAMA_URL = "http://localhost:11434"
 NOT_FOUND = "I could not find this in the indexed papers."
 EMPTY_REPLY = "The model did not produce a usable answer."
+UNSUPPORTED = "The answer contained figures that do not appear in the retrieved passages, so it was withheld."
+UNIT_WORDS = frozenset(
+    "% mg g kg ml l day days hour hours h week weeks month months year years nm um mm cm min minutes".split()
+)
 
 Message = Dict[str, str]
 LLM = Callable[[List[Message]], str]  # takes chat messages, returns the reply text
@@ -37,7 +41,7 @@ SYSTEM_PROMPT = (
 class OllamaClient:
     """Talks to a local Ollama server (https://ollama.com). No extra Python package needed."""
 
-    def __init__(self, model: str = DEFAULT_LLM, host: str = OLLAMA_URL, timeout: float = 300):
+    def __init__(self, model: str = DEFAULT_LLM, host: str = OLLAMA_URL, timeout: float = 600):
         self.model = model
         self.host = host.rstrip("/")
         self.timeout = timeout
@@ -47,7 +51,7 @@ class OllamaClient:
             "model": self.model,
             "messages": messages,
             "stream": False,
-            "options": {"temperature": 0.1},
+            "options": {"temperature": 0.1, "num_ctx": 4096, "num_predict": 300},
         }).encode("utf-8")
         request = urllib.request.Request(
             f"{self.host}/api/chat", data=payload, headers={"Content-Type": "application/json"}
@@ -62,6 +66,12 @@ class OllamaClient:
                 f"If the model is missing, run: ollama pull {self.model}"
             ) from error
         except (urllib.error.URLError, ConnectionError, TimeoutError) as error:
+            reason = getattr(error, "reason", error)
+            if isinstance(reason, TimeoutError):
+                raise RuntimeError(
+                    f"Ollama did not reply within {self.timeout:.0f}s (the model may be loading, or too slow for "
+                    "this machine). Try a smaller model, e.g. --model gemma3:1b."
+                ) from error
             raise RuntimeError(
                 f"Could not reach Ollama at {self.host}. Start the Ollama app (or run `ollama serve`) and try again."
             ) from error
@@ -82,7 +92,15 @@ class Answer:
     hits: List[SearchHit]
     citations: List[Citation]      # valid [n] markers, mapped to document and page
     invalid_citations: List[int]   # [n] markers that point to no retrieved passage
-    answered: bool                 # False if the answer is "not found"
+    answered: bool                 # False if the answer is "not found", unusable or withheld
+    ungrounded: List[str] = field(default_factory=list)  # figures in the reply that no passage contains
+    withheld: str = ""             # the reply that was withheld because of those figures
+
+
+class Searcher(Protocol):
+    """Anything with a search(query, k) method: a PaperIndex or a HybridRetriever."""
+
+    def search(self, query: str, k: int = 5) -> List[SearchHit]: ...
 
 
 def build_messages(question: str, hits: Sequence[SearchHit]) -> List[Message]:
@@ -93,9 +111,41 @@ def build_messages(question: str, hits: Sequence[SearchHit]) -> List[Message]:
     user = (
         f"{passages}\n\nQuestion: {question}\n\n"
         "Answer in 1 to 4 complete sentences using only the passages above, "
-        "and cite them like [S1]. Do not repeat the passages."
+        f"and cite them like [S1]. The only valid citations are S1 to S{len(hits)}; "
+        "never cite any other number. Do not repeat the passages."
     )
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
+
+
+def _normalise_numbers(text: str) -> str:
+    text = text.lower().replace("\u00b5", "u")
+    return re.sub(r"(?<=\d),(?=\d)", "", text)  # 2,056 -> 2056
+
+
+def ungrounded_figures(text: str, hits: Sequence[SearchHit]) -> List[str]:
+    """
+    Figures in the answer that none of the retrieved passages contains. A figure counts as unsupported if
+    its number is absent from every passage, or if it carries a unit (mg, days, %) that never follows that
+    number in the passages. Single digits without a unit are ignored (they are mostly list counts).
+    """
+    answer = _normalise_numbers(re.sub(r"\[[S\d,\s]*\]", " ", text))
+    evidence = _normalise_numbers(" ".join(hit.chunk.text for hit in hits))
+    numbers_in_evidence = set(re.findall(r"\d+(?:\.\d+)?", evidence))
+
+    flagged: List[str] = []
+    for match in re.finditer(r"(\d+(?:\.\d+)?)\s*(%|[a-z]+)?", answer):
+        number, unit = match.group(1), match.group(2) or ""
+        has_unit = unit in UNIT_WORDS
+        if len(number) == 1 and not has_unit:
+            continue
+        supported = number in numbers_in_evidence
+        if supported and has_unit:
+            supported = re.search(rf"(?<![\d.]){re.escape(number)}\s*{re.escape(unit)}", evidence) is not None
+        if not supported:
+            label = f"{number} {unit}".strip() if has_unit else number
+            if label not in flagged:
+                flagged.append(label)
+    return flagged
 
 
 def has_content(text: str) -> bool:
@@ -127,7 +177,7 @@ def extract_citations(text: str, hits: Sequence[SearchHit]) -> Tuple[List[Citati
 
 def ask(
     question: str,
-    index: PaperIndex,
+    index: Searcher,
     llm: LLM,
     k: int = 5,
     min_score: float = 0.25,
@@ -152,6 +202,11 @@ def ask(
         text = llm(retry)
         if not has_content(text) and not text.strip().startswith(NOT_FOUND):
             return Answer(question, EMPTY_REPLY, hits, [], [], answered=False)
+    answered = not text.strip().startswith(NOT_FOUND)
+    ungrounded = ungrounded_figures(text, hits) if answered else []
+    if ungrounded:
+        return Answer(question, UNSUPPORTED, hits, [], [], answered=False, ungrounded=ungrounded, withheld=text)
+
     citations, invalid = extract_citations(text, hits)
     return Answer(
         question=question,

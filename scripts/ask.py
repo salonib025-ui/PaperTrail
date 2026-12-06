@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from papertrail.generate import DEFAULT_LLM, OllamaClient, ask  # noqa: E402
 from papertrail.index import PaperIndex, SentenceTransformerEmbedder  # noqa: E402
+from papertrail.retrieve import CrossEncoderReranker, HybridRetriever  # noqa: E402
 
 
 def main():
@@ -23,16 +24,23 @@ def main():
     parser.add_argument("--model", default=DEFAULT_LLM, help="Ollama model name")
     parser.add_argument("--min-score", type=float, default=0.25, help="below this best-match score, answer 'not found'")
     parser.add_argument("--index", default="data/index", help="folder created by build_index.py")
+    parser.add_argument("--mode", choices=["dense", "hybrid", "rerank"], default="hybrid", help="retrieval mode")
     parser.add_argument("--show-passages", action="store_true", help="also print the retrieved passages")
     args = parser.parse_args()
 
     try:
         index = PaperIndex.load(args.index, SentenceTransformerEmbedder())
-        result = ask(args.question, index, OllamaClient(model=args.model), k=args.k, min_score=args.min_score)
+        searcher = index
+        if args.mode != "dense":
+            searcher = HybridRetriever(index, reranker=CrossEncoderReranker() if args.mode == "rerank" else None)
+        result = ask(args.question, searcher, OllamaClient(model=args.model), k=args.k, min_score=args.min_score)
     except (FileNotFoundError, ValueError, RuntimeError) as error:
         sys.exit(str(error))
 
     print(f"\n{result.text}\n")
+    if result.ungrounded:
+        print(f"(unsupported figures: {', '.join(result.ungrounded)})")
+        print(f"Withheld reply: {result.withheld}\n")
 
     if not result.answered:
         if result.hits and result.hits[0].score < args.min_score:

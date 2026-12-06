@@ -6,7 +6,11 @@
       1,
       7
     ],
-    "answerable": true
+    "answerable": true,
+    "expect": [
+      "508",
+      "2997"
+    ]
   },
   {
     "question": "What cross-validation scheme was used to evaluate the QSAR models?",
@@ -14,7 +18,10 @@
     "pages": [
       8
     ],
-    "answerable": true
+    "answerable": true,
+    "expect": [
+      "five-fold|fivefold|5-fold"
+    ]
   },
   {
     "question": "Which software package was used to build the random forest classifier?",
@@ -22,7 +29,10 @@
     "pages": [
       8
     ],
-    "answerable": true
+    "answerable": true,
+    "expect": [
+      "weka"
+    ]
   },
   {
     "question": "What accuracy and MCC did the random forest reach with the 881 PubChem fingerprints?",
@@ -31,7 +41,10 @@
       1,
       5
     ],
-    "answerable": true
+    "answerable": true,
+    "expect": [
+      "0.49"
+    ]
   },
   {
     "question": "What network architecture and training settings were used for the graph neural network?",
@@ -39,7 +52,10 @@
     "pages": [
       9
     ],
-    "answerable": true
+    "answerable": true,
+    "expect": [
+      "256"
+    ]
   },
   {
     "question": "How many trees were used to compute the isolation forest outlier scores?",
@@ -47,7 +63,10 @@
     "pages": [
       9
     ],
-    "answerable": true
+    "answerable": true,
+    "expect": [
+      "500"
+    ]
   },
   {
     "question": "How many trees did the random forest models use and how was the mtry parameter tuned?",
@@ -55,7 +74,10 @@
     "pages": [
       8
     ],
-    "answerable": true
+    "answerable": true,
+    "expect": [
+      "500"
+    ]
   },
   {
     "question": "How does osimertinib trigger AXL activation?",
@@ -63,7 +85,10 @@
     "pages": [
       6
     ],
-    "answerable": true
+    "answerable": true,
+    "expect": [
+      "SPRY4"
+    ]
   },
   {
     "question": "What role does HGF overexpression play in resistance to EGFR inhibitors?",
@@ -89,7 +114,15 @@
       10,
       11
     ],
-    "answerable": true
+    "answerable": true,
+    "also": [
+      {
+        "doc": "main.pdf",
+        "pages": [
+          2
+        ]
+      }
+    ]
   },
   {
     "question": "What mutations were found in cell-free DNA of osimertinib-resistant patients?",
@@ -97,7 +130,11 @@
     "pages": [
       7
     ],
-    "answerable": true
+    "answerable": true,
+    "expect": [
+      "24.7",
+      "10.8"
+    ]
   },
   {
     "question": "Which EGFR insertion mutations stay sensitive to osimertinib?",
@@ -105,7 +142,10 @@
     "pages": [
       8
     ],
-    "answerable": true
+    "answerable": true,
+    "expect": [
+      "D770insSVD"
+    ]
   },
   {
     "question": "What does the L718V mutation do in osimertinib-resistant patients?",
@@ -122,7 +162,10 @@
     "pages": [
       17
     ],
-    "answerable": true
+    "answerable": true,
+    "expect": [
+      "90.96"
+    ]
   },
   {
     "question": "How were the labeled compounds split into training and holdout sets?",
@@ -130,7 +173,11 @@
     "pages": [
       12
     ],
-    "answerable": true
+    "answerable": true,
+    "expect": [
+      "80",
+      "20"
+    ]
   },
   {
     "question": "What pIC50 thresholds define active and inactive compounds?",
@@ -139,7 +186,11 @@
       8,
       26
     ],
-    "answerable": true
+    "answerable": true,
+    "expect": [
+      "6.0",
+      "5.0"
+    ]
   },
   {
     "question": "Which interface and local language model does the prototype use?",
@@ -147,7 +198,10 @@
     "pages": [
       16
     ],
-    "answerable": true
+    "answerable": true,
+    "expect": [
+      "streamlit"
+    ]
   },
   {
     "question": "How many input features does the model use?",
@@ -157,7 +211,10 @@
       13,
       25
     ],
-    "answerable": true
+    "answerable": true,
+    "expect": [
+      "2056"
+    ]
   },
   {
     "question": "What is the capital of France?",

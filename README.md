@@ -7,7 +7,7 @@
 - [x] Day 1: read PDFs page by page and split them into page-tagged chunks
 - [x] Day 2: embeddings and FAISS search
 - [x] Day 3: answer generation with a local LLM (Ollama) and citations
-- [ ] Day 4: evaluation set and retrieval metrics (Hit Rate@K, MRR, not-found threshold)
+- [x] Day 4: evaluation set and retrieval metrics (Hit Rate@K, MRR, not-found threshold)
 - [ ] Day 5: improve retrieval (hybrid keyword + embedding search, reranker), compare with the Day 4 baseline
 - [ ] Day 6: FastAPI backend (`/upload`, `/ask`)
 - [ ] Day 7: Streamlit interface, tests, screenshots, write-up
@@ -30,6 +30,9 @@ python scripts/build_index.py
 python scripts/search.py "your question here"
 python scripts/ask.py "your question here"   # needs Ollama, see below
 python scripts/evaluate.py                    # retrieval metrics from eval/questions.json
+python scripts/evaluate.py --mode hybrid      # embeddings + BM25 keyword search
+python scripts/evaluate.py --mode rerank      # + cross-encoder reranker (downloads ~90 MB)
+python scripts/evaluate_answers.py --model gemma3:4b   # end to end: answers, citations, refusals (needs Ollama)
 python -m pytest tests -v
 ```
 

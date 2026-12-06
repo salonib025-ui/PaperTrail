@@ -146,3 +146,28 @@ def test_unreachable_ollama_gives_a_helpful_error():
     with pytest.raises(RuntimeError) as error:
         client([{"role": "user", "content": "hi"}])
     assert "Ollama" in str(error.value)
+
+
+# ---------- groundedness ----------
+
+from papertrail.generate import UNSUPPORTED, ungrounded_figures  # noqa: E402
+
+
+def test_figures_found_in_the_passages_are_supported():
+    hits = hits_for([Chunk("a.pdf", 1, 0, "The model has 2056 input variables and reached 90.96% accuracy with 500 trees.")])
+    assert ungrounded_figures("It uses 2,056 inputs, 500 trees and 90.96% accuracy [S1].", hits) == []
+
+
+def test_invented_figures_and_units_are_flagged():
+    hits = hits_for([Chunk("a.pdf", 1, 0, "Osimertinib was tested at 10 nM in cells for 3 days.")])
+    assert ungrounded_figures("Its half-life is 10 days [S1].", hits) == ["10 days"]   # 10 exists, but not as days
+    assert ungrounded_figures("The dose is 400 mg [S1].", hits) == ["400 mg"]
+    assert ungrounded_figures("There are 3 reasons [S1].", hits) == []             # single digit, no unit
+
+
+def test_ask_withholds_an_answer_with_invented_figures(index):
+    result = ask("kinase inhibitors EGFR", index, lambda m: "The dose is 400 mg [S1].", k=3, min_score=0.1)
+    assert result.answered is False
+    assert result.text == UNSUPPORTED
+    assert result.ungrounded == ["400 mg"]
+    assert "400 mg" in result.withheld
