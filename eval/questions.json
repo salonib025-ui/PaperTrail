@@ -1,24 +1,182 @@
 [
   {
+    "question": "How many inhibitors and non-inhibitors are in the EGFR10 dataset?",
+    "doc": "13062_2015_Article_46.pdf",
+    "pages": [
+      1,
+      7
+    ],
+    "answerable": true
+  },
+  {
+    "question": "What cross-validation scheme was used to evaluate the QSAR models?",
+    "doc": "13062_2015_Article_46.pdf",
+    "pages": [
+      8
+    ],
+    "answerable": true
+  },
+  {
+    "question": "Which software package was used to build the random forest classifier?",
+    "doc": "13062_2015_Article_46.pdf",
+    "pages": [
+      8
+    ],
+    "answerable": true
+  },
+  {
+    "question": "What accuracy and MCC did the random forest reach with the 881 PubChem fingerprints?",
+    "doc": "13062_2015_Article_46.pdf",
+    "pages": [
+      1,
+      5
+    ],
+    "answerable": true
+  },
+  {
+    "question": "What network architecture and training settings were used for the graph neural network?",
+    "doc": "fchem-11-1239467.pdf",
+    "pages": [
+      9
+    ],
+    "answerable": true
+  },
+  {
+    "question": "How many trees were used to compute the isolation forest outlier scores?",
+    "doc": "fchem-11-1239467.pdf",
+    "pages": [
+      9
+    ],
+    "answerable": true
+  },
+  {
+    "question": "How many trees did the random forest models use and how was the mtry parameter tuned?",
+    "doc": "fchem-11-1239467.pdf",
+    "pages": [
+      8
+    ],
+    "answerable": true
+  },
+  {
+    "question": "How does osimertinib trigger AXL activation?",
+    "doc": "13045_2022_Article_1311.pdf",
+    "pages": [
+      6
+    ],
+    "answerable": true
+  },
+  {
+    "question": "What role does HGF overexpression play in resistance to EGFR inhibitors?",
+    "doc": "13045_2022_Article_1311.pdf",
+    "pages": [
+      6,
+      7
+    ],
+    "answerable": true
+  },
+  {
+    "question": "Why do cells with an activating mutation plus T790M and C797S resist third-generation inhibitors?",
+    "doc": "13045_2022_Article_1311.pdf",
+    "pages": [
+      9
+    ],
+    "answerable": true
+  },
+  {
+    "question": "What are fourth-generation EGFR inhibitors meant to overcome?",
+    "doc": "13045_2022_Article_1311.pdf",
+    "pages": [
+      10,
+      11
+    ],
+    "answerable": true
+  },
+  {
+    "question": "What mutations were found in cell-free DNA of osimertinib-resistant patients?",
+    "doc": "main.pdf",
+    "pages": [
+      7
+    ],
+    "answerable": true
+  },
+  {
+    "question": "Which EGFR insertion mutations stay sensitive to osimertinib?",
+    "doc": "main.pdf",
+    "pages": [
+      8
+    ],
+    "answerable": true
+  },
+  {
+    "question": "What does the L718V mutation do in osimertinib-resistant patients?",
+    "doc": "main.pdf",
+    "pages": [
+      8,
+      10
+    ],
+    "answerable": true
+  },
+  {
     "question": "What accuracy did the Random Forest reach on the holdout set?",
     "doc": "research_paper.pdf",
-    "pages": [17],
+    "pages": [
+      17
+    ],
     "answerable": true
   },
   {
     "question": "How were the labeled compounds split into training and holdout sets?",
     "doc": "research_paper.pdf",
-    "pages": [12],
+    "pages": [
+      12
+    ],
     "answerable": true
   },
   {
-    "question": "Which EGFR mutations were found in cfDNA of osimertinib-resistant patients?",
-    "doc": "main.pdf",
-    "pages": [7],
+    "question": "What pIC50 thresholds define active and inactive compounds?",
+    "doc": "research_paper.pdf",
+    "pages": [
+      8,
+      26
+    ],
+    "answerable": true
+  },
+  {
+    "question": "Which interface and local language model does the prototype use?",
+    "doc": "research_paper.pdf",
+    "pages": [
+      16
+    ],
+    "answerable": true
+  },
+  {
+    "question": "How many input features does the model use?",
+    "doc": "research_paper.pdf",
+    "pages": [
+      10,
+      13,
+      25
+    ],
     "answerable": true
   },
   {
     "question": "What is the capital of France?",
+    "answerable": false
+  },
+  {
+    "question": "What is the plasma half-life of osimertinib in humans?",
+    "answerable": false
+  },
+  {
+    "question": "How does the attention mechanism in a transformer model work?",
+    "answerable": false
+  },
+  {
+    "question": "What daily dose of osimertinib is approved for patients?",
+    "answerable": false
+  },
+  {
+    "question": "Was reinforcement learning used for molecular docking?",
     "answerable": false
   }
 ]
