@@ -18,7 +18,7 @@ from typing import Callable, Dict, List, Protocol, Sequence, Tuple
 
 from papertrail.index import SearchHit
 
-DEFAULT_LLM = "phi4-mini"
+DEFAULT_LLM = "gemma3:1b"
 OLLAMA_URL = "http://localhost:11434"
 NOT_FOUND = "I could not find this in the indexed papers."
 EMPTY_REPLY = "The model did not produce a usable answer."

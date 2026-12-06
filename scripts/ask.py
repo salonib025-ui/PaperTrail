@@ -7,7 +7,9 @@ Run from the project root, with the Ollama app running:
 """
 
 import argparse
+import os
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -25,6 +27,8 @@ def main():
     parser.add_argument("--min-score", type=float, default=0.25, help="below this best-match score, answer 'not found'")
     parser.add_argument("--index", default="data/index", help="folder created by build_index.py")
     parser.add_argument("--mode", choices=["dense", "hybrid", "rerank"], default="hybrid", help="retrieval mode")
+    parser.add_argument("--db", default=os.environ.get("DATABASE_URL"),
+                        help="PostgreSQL URL: if given (or DATABASE_URL is set), the question and answer are logged")
     parser.add_argument("--show-passages", action="store_true", help="also print the retrieved passages")
     args = parser.parse_args()
 
@@ -33,9 +37,18 @@ def main():
         searcher = index
         if args.mode != "dense":
             searcher = HybridRetriever(index, reranker=CrossEncoderReranker() if args.mode == "rerank" else None)
+        started = time.time()
         result = ask(args.question, searcher, OllamaClient(model=args.model), k=args.k, min_score=args.min_score)
     except (FileNotFoundError, ValueError, RuntimeError) as error:
         sys.exit(str(error))
+
+    if args.db:
+        try:
+            from papertrail.store import Store
+
+            Store(args.db).log_query(result, args.mode, args.model, int((time.time() - started) * 1000))
+        except Exception as error:  # logging must never break answering
+            print(f"(could not log to the database: {error})", file=sys.stderr)
 
     print(f"\n{result.text}\n")
     if result.ungrounded:
