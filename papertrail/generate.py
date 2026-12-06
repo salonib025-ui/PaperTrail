@@ -161,8 +161,11 @@ def extract_citations(text: str, hits: Sequence[SearchHit]) -> Tuple[List[Citati
     The S prefix keeps our markers apart from reference numbers like [7] that appear inside the papers' own text.
     """
     numbers = set()
-    for group in re.findall(r"\[(S\d+(?:\s*,\s*S?\d+)*)\]", text):
-        numbers.update(int(n) for n in re.findall(r"\d+", group))
+    list_of_s = r"S\d+(?:\s*(?:,|and|&)\s*S?\d+)*"
+    # "[S1]", "[S1, S2]" and also the plain-words form "Passage S2" / "Passages S1 and S3"
+    for group in re.findall(rf"\[({list_of_s})\]|\bPassages?\s+({list_of_s})", text):
+        for part in group:
+            numbers.update(int(n) for n in re.findall(r"\d+", part))
 
     citations: List[Citation] = []
     invalid: List[int] = []

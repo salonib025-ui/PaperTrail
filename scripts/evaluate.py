@@ -1,20 +1,17 @@
 """
-End-to-end evaluation: retrieval + LLM answer + citations, over eval/questions.json.
-Needs the Ollama app running. Takes a few minutes (one LLM call per question).
+Run the retrieval evaluation.
 
-    python scripts/evaluate_answers.py --model gemma3:4b
-    python scripts/evaluate_answers.py --mode rerank --min-score 0.30
+    python scripts/evaluate.py
+    python scripts/evaluate.py --questions eval/questions.json --k 10
 """
 
 import argparse
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from papertrail.evaluate import evaluate_answers, load_questions  # noqa: E402
-from papertrail.generate import DEFAULT_LLM, OllamaClient, ask  # noqa: E402
+from papertrail.evaluate import evaluate, load_questions  # noqa: E402
 from papertrail.index import PaperIndex, SentenceTransformerEmbedder  # noqa: E402
 from papertrail.retrieve import CrossEncoderReranker, HybridRetriever  # noqa: E402
 
@@ -24,13 +21,13 @@ def pct(value):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="End-to-end evaluation of PaperTrail")
+    parser = argparse.ArgumentParser(description="Evaluate PaperTrail retrieval")
     parser.add_argument("--questions", default="eval/questions.json")
     parser.add_argument("--index", default="data/index")
-    parser.add_argument("--model", default=DEFAULT_LLM)
-    parser.add_argument("--mode", choices=["dense", "hybrid", "rerank"], default="hybrid")
-    parser.add_argument("--k", type=int, default=5)
-    parser.add_argument("--min-score", type=float, default=0.25)
+    parser.add_argument("--k", type=int, default=10, help="how many results to retrieve per question")
+    parser.add_argument("--mode", choices=["dense", "hybrid", "rerank"], default="dense",
+                        help="dense = embeddings only; hybrid = + BM25 keywords; rerank = hybrid + cross-encoder")
+    parser.add_argument("--show-misses", action="store_true", help="print what was retrieved for each miss")
     args = parser.parse_args()
 
     try:
@@ -39,52 +36,35 @@ def main():
     except (FileNotFoundError, ValueError) as error:
         sys.exit(str(error))
 
-    searcher = index
-    if args.mode != "dense":
-        searcher = HybridRetriever(index, reranker=CrossEncoderReranker() if args.mode == "rerank" else None)
-    llm = OllamaClient(model=args.model)
+    if args.mode == "dense":
+        search = lambda q: index.search(q, k=args.k)  # noqa: E731
+    else:
+        reranker = CrossEncoderReranker() if args.mode == "rerank" else None
+        retriever = HybridRetriever(index, reranker=reranker)
+        search = lambda q: retriever.search(q, k=args.k)  # noqa: E731
+    print(f"Mode: {args.mode}")
 
-    done = [0]
+    ks = tuple(k for k in (1, 3, 5, 10) if k <= args.k)
+    result = evaluate(questions, search, ks=ks)
 
-    def answer(question):
-        done[0] += 1
-        print(f"[{done[0]}/{len(questions)}] {question}", flush=True)
-        return ask(question, searcher, llm, k=args.k, min_score=args.min_score)
+    print(f"\nAnswerable questions: {result['n_answerable']}   Unanswerable: {result['n_unanswerable']}\n")
+    for k in ks:
+        print(f"Hit Rate@{k:<2} {pct(result['hit_rate'][k])}")
+    print(f"MRR         {result['mrr']:.3f}" if result["mrr"] is not None else "MRR         n/a")
 
-    start = time.time()
-    def answer_with_retry(question):
-        try:
-            return answer(question)
-        except RuntimeError as error:
-            print(f"    problem: {error}\n    retrying once in 10 seconds...", flush=True)
-            time.sleep(10)
-            done[0] -= 1
-            return answer(question)
+    print("\nmin_score   answerable kept   unanswerable refused")
+    for row in result["sweep"]:
+        print(f"  {row['threshold']:.2f}        {pct(row['answerable_kept']):>6}            {pct(row['unanswerable_refused']):>6}")
 
-    result = evaluate_answers(questions, answer_with_retry)
-    seconds = time.time() - start
-
-    print(f"\nMode: {args.mode}   Model: {args.model}   min_score: {args.min_score}   ({seconds / len(questions):.1f}s per question)")
-    print(f"Answerable: {result['n_answerable']}   Unanswerable: {result['n_unanswerable']}\n")
-    print(f"Answered (answerable questions)          {pct(result['answer_rate'])}")
-    print(f"Answered AND cited a correct page        {pct(result['citation_correct_rate'])}")
-    print(f"Refused (unanswerable questions)         {pct(result['refusal_rate'])}")
-
-    if result["errors"]:
-        print(f"\n{len(result['errors'])} question(s) failed twice and are NOT counted above:")
-        for r in result["errors"]:
-            print(f"  [error] {r['question']}\n      {r['error']}")
-
-    print("\nTo inspect:")
-    for r in result["records"]:
-        if r["answerable"] and not r["answered"]:
-            print(f"  [wrongly refused] {r['question']}")
-        elif r["answerable"] and not r["cites_correct"]:
-            print(f"  [no correct citation] {r['question']}\n      -> {r['text'][:200]}")
-        elif not r["answerable"] and r["answered"]:
-            print(f"  [should have refused] {r['question']}\n      -> {r['text'][:200]}")
-        if r["invalid_citations"]:
-            print(f"  [invalid citations {r['invalid_citations']}] {r['question']}")
+    print("\nMisses (answerable questions whose right page was not in the results):")
+    misses = [r for r in result["records"] if r["answerable"] and r["rank"] is None]
+    for record in misses:
+        print(f"  - {record['question']}")
+        if args.show_misses:
+            for hit in search(record["question"])[:3]:
+                print(f"      got {hit.chunk.doc}, page {hit.chunk.page} (cosine {hit.score:.2f})")
+    if not misses:
+        print("  none")
 
 
 if __name__ == "__main__":

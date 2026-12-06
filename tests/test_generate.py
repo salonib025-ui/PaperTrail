@@ -171,3 +171,11 @@ def test_ask_withholds_an_answer_with_invented_figures(index):
     assert result.text == UNSUPPORTED
     assert result.ungrounded == ["400 mg"]
     assert "400 mg" in result.withheld
+
+
+def test_plain_words_citation_form_is_understood_but_table_and_figure_labels_are_not():
+    hits = hits_for(CHUNKS)
+    citations, invalid = extract_citations("Found in Passage S2. See also Passages S1 and S3.", hits)
+    assert [c.number for c in citations] == [1, 2, 3]
+    citations, invalid = extract_citations("Shown in Supplementary Figure S2 and Table S1.", hits)
+    assert citations == [] and invalid == []
