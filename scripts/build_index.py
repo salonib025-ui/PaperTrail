@@ -34,6 +34,8 @@ def main():
     parser.add_argument("paths", nargs="*", default=["data/papers"], help="PDF files or folders")
     parser.add_argument("--out", default="data/index", help="where to save the index")
     parser.add_argument("--size", type=int, default=200, help="words per chunk")
+    parser.add_argument("--no-tables", action="store_true",
+                        help="read tables as plain flattened text (to compare against table-aware ingestion)")
     parser.add_argument("--overlap", type=int, default=40, help="words shared between neighbouring chunks")
     args = parser.parse_args()
 
@@ -43,7 +45,7 @@ def main():
 
     chunks = []
     for pdf in pdfs:
-        doc_chunks = ingest_pdf(pdf, size=args.size, overlap=args.overlap)
+        doc_chunks = ingest_pdf(pdf, size=args.size, overlap=args.overlap, tables=not args.no_tables)
         print(f"{pdf.name}: {len(doc_chunks)} chunks")
         chunks.extend(doc_chunks)
     if not chunks:

@@ -21,13 +21,15 @@ def main():
     parser.add_argument("--size", type=int, default=200, help="words per chunk")
     parser.add_argument("--overlap", type=int, default=40, help="words shared between neighbouring chunks")
     parser.add_argument("--show", type=int, default=3, help="how many chunks to print")
+    parser.add_argument("--page", type=int, default=None, help="only show chunks from this page")
+    parser.add_argument("--no-tables", action="store_true", help="read tables as plain flattened text (the old behaviour)")
     args = parser.parse_args()
 
     path = Path(args.pdf)
     if not path.exists():
         sys.exit(f"File not found: {path}")
 
-    pages = extract_pages(path)
+    pages = extract_pages(path, tables=not args.no_tables)
     chunks = chunk_pages(pages, doc_name=path.name, size=args.size, overlap=args.overlap)
 
     print(f"{path.name}: {len(pages)} pages with text, {len(chunks)} chunks "
@@ -36,10 +38,11 @@ def main():
         print("No text found. The PDF may be a scan (images only); this version cannot read those.")
         return
 
-    for chunk in chunks[:args.show]:
+    shown = [c for c in chunks if args.page is None or c.page == args.page]
+    for chunk in shown[:args.show]:
         words = len(chunk.text.split())
         print(f"\n--- chunk {chunk.index} | page {chunk.page} | {words} words ---")
-        print(chunk.text[:400] + (" ..." if len(chunk.text) > 400 else ""))
+        print(chunk.text[:600] + (" ..." if len(chunk.text) > 600 else ""))
 
 
 if __name__ == "__main__":

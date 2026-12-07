@@ -135,6 +135,7 @@ def evaluate_answers(questions: Sequence[dict], answer: Callable[[str], "Answer"
             "withheld": bool(result.ungrounded),
             "ungrounded": list(result.ungrounded),
             "invalid_citations": list(result.invalid_citations),
+            "miscited": list(getattr(result, "miscited", [])),
             "text": result.text,
         })
 
@@ -150,6 +151,7 @@ def evaluate_answers(questions: Sequence[dict], answer: Callable[[str], "Answer"
     return {
         "errors": errors,
         "n_withheld": sum(r["withheld"] for r in records),
+        "n_miscited": sum(bool(r["miscited"]) for r in records),
         "n_fact_checked": len(with_facts),
         "facts_rate": share(sum(bool(r["has_facts"]) for r in with_facts), len(with_facts)),
         "n_answerable": len(answerable),

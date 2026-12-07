@@ -51,7 +51,7 @@ class OllamaClient:
             "model": self.model,
             "messages": messages,
             "stream": False,
-            "options": {"temperature": 0.1, "num_ctx": 4096, "num_predict": 300},
+            "options": {"temperature": 0.0, "num_ctx": 4096, "num_predict": 300},
         }).encode("utf-8")
         request = urllib.request.Request(
             f"{self.host}/api/chat", data=payload, headers={"Content-Type": "application/json"}
@@ -95,6 +95,7 @@ class Answer:
     answered: bool                 # False if the answer is "not found", unusable or withheld
     ungrounded: List[str] = field(default_factory=list)  # figures in the reply that no passage contains
     withheld: str = ""             # the reply that was withheld because of those figures
+    miscited: List[str] = field(default_factory=list)  # figures that are in the passages but not in the passage cited next to them
 
 
 class Searcher(Protocol):
@@ -122,11 +123,13 @@ def _normalise_numbers(text: str) -> str:
     return re.sub(r"(?<=\d),(?=\d)", "", text)  # 2,056 -> 2056
 
 
-def ungrounded_figures(text: str, hits: Sequence[SearchHit]) -> List[str]:
+def ungrounded_figures(text: str, hits: Sequence[SearchHit], skip_labels: bool = False) -> List[str]:
     """
     Figures in the answer that none of the retrieved passages contains. A figure counts as unsupported if
     its number is absent from every passage, or if it carries a unit (mg, days, %) that never follows that
     number in the passages. Single digits without a unit are ignored (they are mostly list counts).
+    With skip_labels, digits inside names (L792H, NCT02296125) and bare years (1900-2100) are ignored too;
+    those are labels and references, not measured values.
     """
     answer = _normalise_numbers(re.sub(r"\[[S\d,\s]*\]", " ", text))
     evidence = _normalise_numbers(" ".join(hit.chunk.text for hit in hits))
@@ -136,6 +139,12 @@ def ungrounded_figures(text: str, hits: Sequence[SearchHit]) -> List[str]:
     for match in re.finditer(r"(\d+(?:\.\d+)?)\s*(%|[a-z]+)?", answer):
         number, unit = match.group(1), match.group(2) or ""
         has_unit = unit in UNIT_WORDS
+        if skip_labels:
+            before = answer[match.start(1) - 1] if match.start(1) > 0 else " "
+            if before.isalpha():
+                continue
+            if len(number) == 4 and number.isdigit() and 1900 <= int(number) <= 2100 and not has_unit:
+                continue
         if len(number) == 1 and not has_unit:
             continue
         supported = number in numbers_in_evidence
@@ -143,6 +152,25 @@ def ungrounded_figures(text: str, hits: Sequence[SearchHit]) -> List[str]:
             supported = re.search(rf"(?<![\d.]){re.escape(number)}\s*{re.escape(unit)}", evidence) is not None
         if not supported:
             label = f"{number} {unit}".strip() if has_unit else number
+            if label not in flagged:
+                flagged.append(label)
+    return flagged
+
+
+def miscited_figures(text: str, hits: Sequence[SearchHit]) -> List[str]:
+    """
+    Figures that appear in some retrieved passage but not in the passage(s) cited in the same sentence,
+    e.g. "500 trees [S5]" when the 500 comes from S1. Run this after ungrounded_figures has passed,
+    so every figure is known to exist somewhere. Sentences without a valid citation are skipped.
+    """
+    flagged: List[str] = []
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        citations, _ = extract_citations(sentence, hits)
+        if not citations:
+            continue
+        cited_hits = [hits[c.number - 1] for c in citations]
+        for figure in ungrounded_figures(sentence, cited_hits, skip_labels=True):
+            label = f"{figure} [{', '.join('S' + str(c.number) for c in citations)}]"
             if label not in flagged:
                 flagged.append(label)
     return flagged
@@ -218,4 +246,5 @@ def ask(
         citations=citations,
         invalid_citations=invalid,
         answered=not text.strip().startswith(NOT_FOUND),
+        miscited=miscited_figures(text, hits) if answered else [],
     )

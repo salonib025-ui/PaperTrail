@@ -7,3 +7,4 @@ data/papers/*.pdf
 data/index/
 "@ | Set-Content -Encoding ascii .gitignore
 Add-Content .gitignore "`neval/.answers_cache.json"
+eval/.answers_cache.json

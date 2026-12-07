@@ -65,12 +65,12 @@ def main():
             saved = cache[key]
             return Answer(question, saved["text"], [], [Citation(**c) for c in saved["citations"]],
                           saved["invalid"], saved["answered"],
-                          saved.get("ungrounded", []), saved.get("withheld", ""))
+                          saved.get("ungrounded", []), saved.get("withheld", ""), saved.get("miscited", []))
         print(f"[{done[0]}/{len(questions)}] {question}", flush=True)
         result = ask(question, searcher, llm, k=args.k, min_score=args.min_score)
         cache[key] = {
             "text": result.text, "answered": result.answered, "invalid": result.invalid_citations,
-            "ungrounded": result.ungrounded, "withheld": result.withheld,
+            "ungrounded": result.ungrounded, "withheld": result.withheld, "miscited": result.miscited,
             "citations": [{"number": c.number, "doc": c.doc, "page": c.page} for c in result.citations],
         }
         cache_path.parent.mkdir(parents=True, exist_ok=True)
@@ -97,6 +97,7 @@ def main():
     print(f"Contained the expected facts ({result['n_fact_checked']} checked) {pct(result['facts_rate'])}")
     print(f"Answers withheld for ungrounded figures   {result['n_withheld']} of {len(result['records'])}")
     print(f"Refused (unanswerable questions)         {pct(result['refusal_rate'])}")
+    print(f"Answers with a figure cited to the wrong passage  {result['n_miscited']} of {len(result['records'])}")
 
     if result["errors"]:
         print(f"\n{len(result['errors'])} question(s) failed twice and are NOT counted above:")
@@ -115,6 +116,8 @@ def main():
             print(f"  [should have refused] {r['question']}\n      -> {r['text'][:200]}")
         if r["withheld"]:
             print(f"  [withheld: figures not in passages {r['ungrounded']}] {r['question']}")
+        if r["miscited"]:
+            print(f"  [figure not in cited passage {r['miscited']}] {r['question']}")
         if r["invalid_citations"]:
             print(f"  [invalid citations {r['invalid_citations']}] {r['question']}")
 

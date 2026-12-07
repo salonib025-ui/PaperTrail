@@ -66,6 +66,8 @@ def main():
             print(f"  [S{citation.number}] {citation.doc}, page {citation.page}")
     else:
         print("Warning: the answer cites no passage, so treat it with caution.")
+    if result.miscited:
+        print(f"Warning: these figures are not in the passage cited next to them: {', '.join(result.miscited)}")
     if result.invalid_citations:
         print(f"Warning: the answer cites passages that do not exist: {result.invalid_citations}")
 

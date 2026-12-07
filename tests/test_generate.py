@@ -179,3 +179,42 @@ def test_plain_words_citation_form_is_understood_but_table_and_figure_labels_are
     assert [c.number for c in citations] == [1, 2, 3]
     citations, invalid = extract_citations("Shown in Supplementary Figure S2 and Table S1.", hits)
     assert citations == [] and invalid == []
+
+
+# ---------- figures cited to the wrong passage ----------
+
+from papertrail.generate import miscited_figures  # noqa: E402
+
+
+def test_figure_in_another_passage_than_the_cited_one_is_flagged():
+    hits = hits_for([
+        Chunk("a.pdf", 1, 0, "The isolation forest used 500 trees."),
+        Chunk("a.pdf", 2, 1, "A random forest builds 100 decision trees."),
+    ])
+    assert miscited_figures("It used 500 trees [S2].", hits) == ["500 [S2]"]
+    assert miscited_figures("It used 500 trees [S1].", hits) == []
+    assert miscited_figures("It used 500 trees [S1, S2].", hits) == []   # one of the cited passages has it
+    assert miscited_figures("It used 500 trees.", hits) == []            # no citation: nothing to check
+
+
+def test_leading_markers_and_sentences_are_checked_separately():
+    hits = hits_for([
+        Chunk("a.pdf", 1, 0, "The isolation forest used 500 trees."),
+        Chunk("a.pdf", 2, 1, "A random forest builds 100 decision trees."),
+    ])
+    assert miscited_figures("[S1] It used 500 trees. [S2] It used 100 trees.", hits) == []
+    assert miscited_figures("[S1] It used 100 trees. [S2] It used 500 trees.", hits) == ["100 [S1]", "500 [S2]"]
+
+
+def test_ask_reports_miscited_figures_without_withholding(index):
+    result = ask("kinase inhibitors EGFR", index, lambda m: "Osimertinib is mentioned [S1].", k=3, min_score=0.1)
+    assert result.answered and result.miscited == []
+
+
+def test_miscited_check_ignores_mutation_names_ids_and_years():
+    hits = hits_for([
+        Chunk("a.pdf", 1, 0, "Mutations were found in 93 patients."),
+        Chunk("a.pdf", 2, 1, "L792H and G796R were reported (Kuhn, 2022) in NCT02296125a."),
+    ])
+    assert miscited_figures("L792H and G796R were reported in 2022 [S1].", hits) == []
+    assert miscited_figures("It covered 93 patients [S2].", hits) == ["93 [S2]"]   # real figures are still checked

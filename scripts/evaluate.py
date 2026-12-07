@@ -27,6 +27,7 @@ def main():
     parser.add_argument("--k", type=int, default=10, help="how many results to retrieve per question")
     parser.add_argument("--mode", choices=["dense", "hybrid", "rerank"], default="dense",
                         help="dense = embeddings only; hybrid = + BM25 keywords; rerank = hybrid + cross-encoder")
+    parser.add_argument("--per-question", action="store_true", help="print the rank of the right page for every question")
     parser.add_argument("--show-misses", action="store_true", help="print what was retrieved for each miss")
     args = parser.parse_args()
 
@@ -55,6 +56,13 @@ def main():
     print("\nmin_score   answerable kept   unanswerable refused")
     for row in result["sweep"]:
         print(f"  {row['threshold']:.2f}        {pct(row['answerable_kept']):>6}            {pct(row['unanswerable_refused']):>6}")
+
+    if args.per_question:
+        print("\nRank of the first correct passage for each answerable question:")
+        for record in result["records"]:
+            if record["answerable"]:
+                rank = record["rank"] if record["rank"] else "-"
+                print(f"  {str(rank):>2}  {record['question']}")
 
     print("\nMisses (answerable questions whose right page was not in the results):")
     misses = [r for r in result["records"] if r["answerable"] and r["rank"] is None]
